@@ -2,15 +2,15 @@
 
 ReturnDesk is a returns desk for a small online store. A support agent logs a customer’s return, reviews the request, records the resolution, and closes it. The dashboard lets agents search by customer name or email, order ID, or return reference and combine that search with status and reason filters.
 
-**Live app:** [return-desk-omega.vercel.app](https://return-desk-omega.vercel.app)  
-**API health:** [return-desk-s018.onrender.com/api/health](https://return-desk-s018.onrender.com/api/health)  
+**Original live app:** [return-desk-omega.vercel.app](https://return-desk-omega.vercel.app)
+**Original API health:** [return-desk-s018.onrender.com/api/health](https://return-desk-s018.onrender.com/api/health)
 **Time spent:** Approximately 8–9 hours.
 
 The frontend uses Next.js App Router, React, Tailwind CSS, and JavaScript. The API uses Express 5 and `pg`. Supabase hosts PostgreSQL, Render hosts Express, and Vercel hosts Next.js.
 
 ## Run locally
 
-You need Git, Node.js 22.13+ on the 22.x line or a newer supported LTS release, npm, and a Supabase project with an empty PostgreSQL database. Use two terminals.
+You need Git, Node.js 22.13+ on the 22.x line or a newer supported LTS release, npm, and a Supabase project. You can reuse the existing ReturnDesk database. Use two terminals.
 
 1. Clone the repository.
 
@@ -19,8 +19,8 @@ You need Git, Node.js 22.13+ on the 22.x line or a newer supported LTS release, 
    cd return-desk
    ```
 
-2. In the Supabase SQL Editor, run [db/schema.sql](db/schema.sql) once, then run [db/seed.sql](db/seed.sql) once. On an empty database, this creates **30 returns across all five statuses and all five reasons**, plus **10 notes**. The seed is intended for one run on a fresh database.
-3. Create `backend/.env` using [backend/.env.example](backend/.env.example). In Supabase, copy the PostgreSQL URI under **Connect → Transaction pooler**. Replace the password placeholder with your database password, URL-encoding special characters in the password. Set the completed URI as `DATABASE_URL`.
+2. In Supabase SQL Editor, apply [the migration](db/migrations/001_roles_and_return_activity.sql) once if it has not already been applied. For a fresh project, run [db/schema.sql](db/schema.sql) first. [db/seed.sql](db/seed.sql) is optional for a fresh project. Skip it on the existing database.
+3. Create `backend/.env` using [backend/.env.example](backend/.env.example). In Supabase, copy the PostgreSQL URI under **Connect → Transaction pooler**. Replace the password placeholder with your database password, URL-encoding special characters in the password. Set the completed URI as `DATABASE_URL`. Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` from the same project.
 4. From the repository root, start Express.
 
    ```sh
@@ -29,9 +29,9 @@ You need Git, Node.js 22.13+ on the 22.x line or a newer supported LTS release, 
    npm start
    ```
 
-   Open [localhost:4000/api/health](http://localhost:4000/api/health). A fresh seed should return `{"status":"ok","visibleReturns":30}`.
+   Open [localhost:4000/api/health](http://localhost:4000/api/health). If you ran the optional seed on an empty database, expect `{"status":"ok","visibleReturns":30}`.
 
-5. In a second terminal at the repository root, start Next.js.
+5. Copy [frontend/.env.example](frontend/.env.example) to `frontend/.env.local`, set the Supabase URL and publishable key, then start Next.js in a second terminal.
 
    ```sh
    cd frontend
@@ -41,15 +41,31 @@ You need Git, Node.js 22.13+ on the 22.x line or a newer supported LTS release, 
 
    Open [localhost:3000](http://localhost:3000). If Express runs at a different URL, set `BACKEND_URL` in `frontend/.env.local` and restart Next.js.
 
+### Staff access
+
+Create the Agent and Reviewer in Supabase Authentication → Users, then copy their user IDs. Assign them in the SQL Editor using the actual IDs:
+
+```sql
+INSERT INTO public.staff_roles (user_id, role)
+VALUES
+  ('<agent-user-uuid>', 'agent'),
+  ('<reviewer-user-uuid>', 'reviewer')
+ON CONFLICT (user_id) DO UPDATE SET role = EXCLUDED.role;
+```
+
+Keep account credentials private. Use the publishable key for the app configuration.
+
 ### Environment variables
 
 | Variable | Where to set it | Purpose |
 |---|---|---|
 | `DATABASE_URL` | `backend/.env` locally or Render | PostgreSQL connection URI. Required. |
 | `PORT` | `backend/.env` locally | Express port. Defaults to `4000`. Render supplies its own port. |
+| `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | Express or Render | Verify bearer tokens against the existing Supabase Auth project. |
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Next.js or Vercel | Connect the sign-in form to the same Supabase project. |
 | `BACKEND_URL` | `frontend/.env.local` locally or Vercel | Express base URL, including the scheme and with no trailing slash. Defaults to `http://localhost:4000` locally. |
 
-For deployment, use `backend/` as the Render root, with `npm ci` and `npm start`. Use `frontend/` as the Vercel root and configure `BACKEND_URL` before building. Keep the database connection string on the backend.
+For deployment, use `backend/` as the Render root, with `npm ci` and `npm start`. Use `frontend/` as the Vercel root and configure the frontend variables before building. Set the Render environment variables before deploying the API. Deploy both services from matching code revisions. Keep the database connection string on the backend.
 
 ## Workflow and business rules
 
@@ -63,12 +79,15 @@ For deployment, use `backend/` as the Render root, with `npm ci` and `npm start`
 
 Approval requires **Refund**, **Replacement**, or **Store Credit**. Refund requires a positive amount with up to two decimal places. Replacement and Store Credit have an empty refund amount. Completion retains the chosen resolution. Notes are append-only and available for visible requests at any status.
 
+Agents create, edit, submit for review, complete, and remove eligible returns. Reviewers approve or reject requests in their queue. Both can read returns and add notes. A new rejection requires a reason. Existing rejected returns may have no reason. Mutations record activity in the same transaction as the return or note change.
+
 ## API
 
-The local base URL is `http://localhost:4000`. The Next.js app forwards `/api/returns` and its subpaths to Express using a rewrite.
+The local base URL is `http://localhost:4000`. The Next.js app forwards `/api/returns` and its subpaths to Express and `/api/auth/me` using rewrites. Send the Supabase access token in the `Authorization: Bearer <token>` header for staff endpoints.
 
 | Method | Endpoint | Purpose |
 |---|---|---|
+| GET | `/api/auth/me` | Return the verified staff identity and role |
 | GET | `/api/health` | Confirm Express can query the database |
 | GET | `/api/returns` | List visible requests and pagination totals |
 | POST | `/api/returns` | Create an Open request with a generated reference |
@@ -84,7 +103,7 @@ The list accepts `q`, `status`, `reason`, `sort` (`newest` or `oldest`), `page`,
 GET /api/returns?q=customer&status=Open&reason=Damaged&sort=oldest&page=1&pageSize=5
 ```
 
-Validation errors use `400`, missing or removed returns use `404`, and duplicate live requests or state conflicts use `409`. Error bodies have the shape `{"error":{"code":"…","message":"…"}}`.
+Missing or invalid credentials use `401`, insufficient permissions use `403`, validation errors use `400`, missing or removed returns use `404`, and duplicate live requests or state conflicts use `409`. Error bodies have the shape `{"error":{"code":"…","message":"…"}}`.
 
 ## Design decisions and assumptions
 
@@ -97,6 +116,6 @@ Validation errors use `400`, missing or removed returns use `404`, and duplicate
 
 ## Scope and verification
 
-The three screens and seven return operations are implemented. Verification was manual through the UI and direct API calls. There is no automated test suite. The live deployment is a public demo using sample data and has no sign-in. Use fictitious customer details when trying it.
+Run `npm test` in `backend/` for an HTTP integration test using an isolated PostgreSQL-compatible PGlite database and a stubbed Supabase Auth endpoint. Run `npm run lint` and `npm run build` in `frontend/`.
 
-To smoke-test the workflow, create a return with a fresh order and item ID, verify a duplicate is refused, then edit its quantity, start review, approve with a refund, and complete it. Add a note and reload to confirm persistence. Use a second request to test rejection and soft removal.
+To verify a deployed instance, sign in as the agent, create a return, and submit it for review. Sign in as the reviewer, open the review queue, then approve or reject the return. Check the outcome and activity timeline as the agent. If approved, complete it as the agent.

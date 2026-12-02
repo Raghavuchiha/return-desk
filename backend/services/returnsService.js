@@ -12,26 +12,14 @@ const allowedTransitions = {
 const editableStatuses = ["Open", "In Review"];
 const removableStatuses = ["Open", "Rejected"];
 
-async function withLockedReturn(id, action) {
+async function withTransaction(action) {
   const client = await pool.connect();
   let releaseError;
 
   try {
     await client.query("BEGIN");
 
-    const { rows } = await client.query(
-      `SELECT *
-       FROM public.return_requests
-       WHERE id = $1 AND removed_at IS NULL
-       FOR UPDATE`,
-      [id],
-    );
-
-    if (!rows[0]) {
-      throw returnNotFound();
-    }
-
-    const value = await action(client, rows[0]);
+    const value = await action(client);
     await client.query("COMMIT");
     return value;
   } catch (error) {
@@ -45,6 +33,33 @@ async function withLockedReturn(id, action) {
   } finally {
     client.release(releaseError);
   }
+}
+
+function withLockedReturn(id, action) {
+  return withTransaction(async (client) => {
+    const { rows } = await client.query(
+      `SELECT *
+       FROM public.return_requests
+       WHERE id = $1 AND removed_at IS NULL
+       FOR UPDATE`,
+      [id],
+    );
+
+    if (!rows[0]) {
+      throw returnNotFound();
+    }
+
+    return action(client, rows[0]);
+  });
+}
+
+async function recordActivity(client, requestId, actorId, action, previousStatus = null, newStatus = null) {
+  await client.query(
+    `INSERT INTO public.return_activity
+       (request_id, actor_id, action, previous_status, new_status)
+     VALUES ($1, $2, $3, $4, $5)`,
+    [requestId, actorId, action, previousStatus, newStatus],
+  );
 }
 
 async function listReturns({ search, status, reason, sort, page, pageSize }) {
@@ -107,23 +122,26 @@ async function listReturns({ search, status, reason, sort, page, pageSize }) {
   };
 }
 
-async function createReturn(details) {
-  const { rows } = await pool.query(
-    `INSERT INTO public.return_requests
-       (customer_name, customer_email, order_id, item_id, quantity, reason)
-     VALUES ($1, $2, $3, $4, $5, $6)
-     RETURNING *`,
-    [
-      details.customer_name,
-      details.customer_email,
-      details.order_id,
-      details.item_id,
-      details.quantity,
-      details.reason,
-    ],
-  );
+async function createReturn(details, actorId) {
+  return withTransaction(async (client) => {
+    const { rows } = await client.query(
+      `INSERT INTO public.return_requests
+         (customer_name, customer_email, order_id, item_id, quantity, reason)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING *`,
+      [
+        details.customer_name,
+        details.customer_email,
+        details.order_id,
+        details.item_id,
+        details.quantity,
+        details.reason,
+      ],
+    );
 
-  return rows[0];
+    await recordActivity(client, rows[0].id, actorId, "created");
+    return rows[0];
+  });
 }
 
 async function getReturn(id) {
@@ -134,7 +152,18 @@ async function getReturn(id) {
           FROM public.request_notes n
           WHERE n.request_id = r.id),
          '[]'::json
-       ) AS notes
+       ) AS notes,
+       COALESCE(
+         (SELECT json_agg(a ORDER BY a.created_at, a.id)
+          FROM (
+            SELECT event.id, event.actor_id, actor.email AS actor_email, event.action,
+                   event.previous_status, event.new_status, event.created_at
+            FROM public.return_activity event
+            LEFT JOIN auth.users actor ON actor.id = event.actor_id
+            WHERE event.request_id = r.id
+          ) a),
+         '[]'::json
+       ) AS activity
      FROM public.return_requests r
      WHERE r.id = $1 AND r.removed_at IS NULL`,
     [id],
@@ -147,7 +176,7 @@ async function getReturn(id) {
   return rows[0];
 }
 
-async function updateReturn(id, changes) {
+async function updateReturn(id, changes, actorId) {
   return withLockedReturn(id, async (client, current) => {
     if (!editableStatuses.includes(current.status)) {
       throw new ApiError(409, "RETURN_LOCKED", "This return has already been decided.");
@@ -165,11 +194,12 @@ async function updateReturn(id, changes) {
       [id, ...fields.map((field) => changes[field])],
     );
 
+    await recordActivity(client, id, actorId, "edited");
     return rows[0];
   });
 }
 
-async function transitionReturn(id, { status, resolution, refundAmount }) {
+async function transitionReturn(id, { status, resolution, refundAmount, rejectionReason }, actorId) {
   return withLockedReturn(id, async (client, current) => {
     if (!allowedTransitions[current.status].includes(status)) {
       throw new ApiError(
@@ -183,7 +213,7 @@ async function transitionReturn(id, { status, resolution, refundAmount }) {
 
     const { rows } = await client.query(
       `UPDATE public.return_requests
-       SET status = $2, resolution = $3, refund_amount = $4
+       SET status = $2, resolution = $3, refund_amount = $4, rejection_reason = $5
        WHERE id = $1
        RETURNING *`,
       [
@@ -191,14 +221,16 @@ async function transitionReturn(id, { status, resolution, refundAmount }) {
         status,
         approving ? resolution : current.resolution,
         approving ? refundAmount : current.refund_amount,
+        rejectionReason ?? null,
       ],
     );
 
+    await recordActivity(client, id, actorId, "status_changed", current.status, status);
     return rows[0];
   });
 }
 
-async function addNote(id, body) {
+async function addNote(id, body, actorId) {
   return withLockedReturn(id, async (client) => {
     const { rows } = await client.query(
       `INSERT INTO public.request_notes (request_id, body)
@@ -207,11 +239,12 @@ async function addNote(id, body) {
       [id, body],
     );
 
+    await recordActivity(client, id, actorId, "note_added");
     return rows[0];
   });
 }
 
-async function removeReturn(id) {
+async function removeReturn(id, actorId) {
   await withLockedReturn(id, async (client, current) => {
     if (!removableStatuses.includes(current.status)) {
       throw new ApiError(409, "REMOVAL_NOT_ALLOWED", "Only Open or Rejected returns can be removed.");
@@ -223,6 +256,7 @@ async function removeReturn(id) {
        WHERE id = $1`,
       [id],
     );
+    await recordActivity(client, id, actorId, "removed");
   });
 }
 

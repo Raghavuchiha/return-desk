@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { apiFetch } from "../../../lib/api";
 import ReturnForm from "../../../components/ReturnForm";
 
 export default function NewReturnPage() {
@@ -14,7 +15,7 @@ export default function NewReturnPage() {
     setError("");
 
     try {
-      const response = await fetch("/api/returns", {
+      const response = await apiFetch("/api/returns", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(values),
@@ -33,22 +34,22 @@ export default function NewReturnPage() {
       }
 
       setReference(result.data.reference);
-    } catch {
-      setError("Could not reach the returns API. Check the dashboard before retrying.");
+    } catch (error) {
+      setError(error.message);
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900">
+    <main className="min-h-screen px-2 py-6 sm:px-4 text-slate-900">
       <div className="mx-auto max-w-2xl">
         <h1 className="mb-6 text-3xl font-semibold">New Return</h1>
 
         {reference ? (
           <div className="rounded-lg border border-emerald-200 bg-white p-4">
             <p role="status">Return {reference} was created.</p>
-            <Link href="/" className="mt-3 inline-block text-blue-800 hover:underline">
+            <Link href="/" className="mt-3 inline-block text-emerald-900 hover:underline">
               Back to returns
             </Link>
           </div>

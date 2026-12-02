@@ -135,7 +135,7 @@ function validateListQuery(query) {
 }
 
 function validateTransition(body) {
-  const { status, resolution, refundAmount } = requireObject(body);
+  const { status, resolution, refundAmount, rejectionReason } = requireObject(body);
 
   if (!statuses.includes(status)) {
     throw invalidInput("Choose a valid target status.");
@@ -146,8 +146,14 @@ function validateTransition(body) {
       throw invalidInput("Send resolution and refund amount only when approving.");
     }
 
+    if (status === "Rejected") {
+      return { status, rejectionReason: readText(rejectionReason, "Rejection reason", 2000) };
+    }
+    if (rejectionReason != null) throw invalidInput("Send a rejection reason only when rejecting.");
     return { status };
   }
+
+  if (rejectionReason != null) throw invalidInput("Send a rejection reason only when rejecting.");
 
   if (!resolutions.includes(resolution)) {
     throw invalidInput("Choose Refund, Replacement, or Store Credit to approve.");
