@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { apiFetch } from "../../../lib/api";
 import { useAuth } from "../../../components/AuthProvider";
+import ProductPhoto from "../../../components/ProductPhoto";
 import ActivityTimeline from "../../../components/ActivityTimeline";
 import StatusBadge from "../../../components/StatusBadge";
 import ReturnForm from "../../../components/ReturnForm";
@@ -196,6 +197,8 @@ function ReturnDetails({ id }) {
           }}
         />
       )}
+
+      <ProductPhoto endpoint={endpoint} editable={status === "In Review"} />
 
       {!agent && status === "In Review" && !editing && (
         <form className={`${panel} space-y-3`} onSubmit={approve}>

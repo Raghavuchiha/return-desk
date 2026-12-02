@@ -54,6 +54,12 @@ function handleError(error, request, response, next) {
     });
   }
 
+  if (error.type === "encoding.unsupported") {
+    return response.status(415).json({
+      error: { code: "UNSUPPORTED_ENCODING", message: "Upload the original image bytes." },
+    });
+  }
+
   console.error("Returns API failed:", error.message);
   return response.status(500).json({
     error: { code: "RETURNS_API_FAILED", message: "Could not process the return request." },

@@ -19,7 +19,7 @@ You need Git, Node.js 22.13+ on the 22.x line or a newer supported LTS release, 
    cd return-desk
    ```
 
-2. In Supabase SQL Editor, apply [the migration](db/migrations/001_roles_and_return_activity.sql) once if it has not already been applied. For a fresh project, run [db/schema.sql](db/schema.sql) first. [db/seed.sql](db/seed.sql) is optional for a fresh project. Skip it on the existing database.
+2. In Supabase SQL Editor, apply the [roles migration](db/migrations/001_roles_and_return_activity.sql) and [photos migration](db/migrations/002_return_photos.sql) in order, once each. For a fresh project, run [db/schema.sql](db/schema.sql) first. [db/seed.sql](db/seed.sql) is optional for a fresh project. Skip it on the existing database.
 3. Create `backend/.env` using [backend/.env.example](backend/.env.example). In Supabase, copy the PostgreSQL URI under **Connect → Transaction pooler**. Replace the password placeholder with your database password, URL-encoding special characters in the password. Set the completed URI as `DATABASE_URL`. Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` from the same project.
 4. From the repository root, start Express.
 
@@ -92,6 +92,8 @@ The local base URL is `http://localhost:4000`. The Next.js app forwards `/api/re
 | GET | `/api/returns` | List visible requests and pagination totals |
 | POST | `/api/returns` | Create an Open request with a generated reference |
 | GET | `/api/returns/:id` | Fetch a request and its chronological notes |
+| GET | `/api/returns/:id/photo` | Read the product photo as an authenticated staff user |
+| PUT | `/api/returns/:id/photo` | Save or replace a JPG, PNG, or WebP product photo during review (2 MB limit) |
 | PATCH | `/api/returns/:id` | Update eligible request details |
 | POST | `/api/returns/:id/transitions` | Change status and supply a resolution on approval |
 | POST | `/api/returns/:id/notes` | Append a note using `{"body":"…"}` |

@@ -260,7 +260,36 @@ async function removeReturn(id, actorId) {
   });
 }
 
+async function getReturnPhoto(id) {
+  const { rows } = await pool.query(
+    `SELECT p.content_type, p.image_bytes
+     FROM public.return_photos p
+     JOIN public.return_requests r ON r.id = p.request_id
+     WHERE r.id = $1 AND r.removed_at IS NULL`,
+    [id],
+  );
+  if (!rows[0]) throw new ApiError(404, "PHOTO_NOT_FOUND", "No product photo found.");
+  return rows[0];
+}
+
+async function saveReturnPhoto(id, contentType, bytes) {
+  await withLockedReturn(id, async (client, current) => {
+    if (current.status !== "In Review") {
+      throw new ApiError(409, "PHOTO_LOCKED", "Product photos can only be changed during review.");
+    }
+    await client.query(
+      `INSERT INTO public.return_photos (request_id, content_type, image_bytes)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (request_id) DO UPDATE
+       SET content_type = EXCLUDED.content_type, image_bytes = EXCLUDED.image_bytes`,
+      [id, contentType, bytes],
+    );
+  });
+}
+
 module.exports = {
+  getReturnPhoto,
+  saveReturnPhoto,
   listReturns,
   createReturn,
   getReturn,

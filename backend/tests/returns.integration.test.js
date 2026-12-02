@@ -31,6 +31,7 @@ test("staff permissions and the returns workflow over HTTP", async (t) => {
   const dbDir = join(__dirname, "../../db");
   await db.exec(await readFile(join(dbDir, "schema.sql"), "utf8"));
   await db.exec(await readFile(join(dbDir, "migrations/001_roles_and_return_activity.sql"), "utf8"));
+  await db.exec(await readFile(join(dbDir, "migrations/002_return_photos.sql"), "utf8"));
   for (const [role, id] of Object.entries(ids)) {
     await db.query("INSERT INTO auth.users VALUES ($1, $2)", [id, role + "@example.test"]);
     if (role !== "unassigned") {
@@ -87,13 +88,34 @@ test("staff permissions and the returns workflow over HTTP", async (t) => {
   const transition = (role, status, expected, fields = {}) =>
     call(path + "/transitions", { role, method: "POST", body: { status, ...fields }, status: expected });
 
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j0N0AAAAASUVORK5CYII=",
+    "base64",
+  );
+  const photoUrl = base + "/api" + path + "/photo";
+  const uploadPhoto = (bytes, role = "reviewer") => fetch(photoUrl, {
+    method: "PUT", headers: { Authorization: "Bearer " + role, "Content-Type": "image/png" },
+    body: bytes,
+  });
+
+  assert.equal((await fetch(photoUrl)).status, 401);
+  await call(path + "/photo", { role: "reviewer", status: 404 });
+  assert.equal((await uploadPhoto(png)).status, 409);
   await transition("agent", "Completed", 409);
   await transition("agent", "In Review", 200);
+  assert.equal((await uploadPhoto(Buffer.from("invalid"))).status, 415);
+  assert.equal((await uploadPhoto(Buffer.alloc(2 * 1024 * 1024 + 1))).status, 413);
+  assert.equal((await uploadPhoto(png)).status, 204);
+  const photo = await fetch(photoUrl, { headers: { Authorization: "Bearer agent" } });
+  assert.equal(photo.status, 200);
+  assert.equal(photo.headers.get("content-type"), "image/png");
+  assert.deepEqual(Buffer.from(await photo.arrayBuffer()), png);
   await transition("agent", "Approved", 403, { resolution: "Replacement" });
   await transition("reviewer", "Rejected", 400);
   await transition("reviewer", "Approved", 400, { resolution: "Refund", refundAmount: "0" });
   await transition("reviewer", "Approved", 200, { resolution: "Refund", refundAmount: "10.50" });
   await call(path, { role: "agent", method: "PATCH", body: { quantity: 2 }, status: 409 });
+  assert.equal((await uploadPhoto(png)).status, 409);
   await transition("agent", "Completed", 200);
   await call(path + "/notes", { role: "reviewer", method: "POST", body: { body: "Done" }, status: 201 });
   const { data } = await call(path, { role: "agent", status: 200 });
