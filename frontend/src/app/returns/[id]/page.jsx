@@ -9,9 +9,9 @@ import ActivityTimeline from "../../../components/ActivityTimeline";
 import StatusBadge from "../../../components/StatusBadge";
 import ReturnForm from "../../../components/ReturnForm";
 
-const panel = "rounded-lg border border-slate-200 bg-white p-4";
-const button = "rounded-md border border-slate-300 px-3 py-2 text-sm font-medium disabled:opacity-50";
-const input = "mt-1 block w-full rounded-md border border-slate-300 px-3 py-2";
+const panel = "desk-card p-5";
+const button = "desk-secondary";
+const input = "desk-input";
 
 async function requestReturn(url, options) {
   const response = await apiFetch(url, { cache: "no-store", ...options });
@@ -138,7 +138,7 @@ function ReturnDetails({ id }) {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-3xl font-semibold">{item.reference}</h1>
+      <h1 className="desk-detail-title">{item.reference}</h1>
       {error && <p role="alert" className="text-red-700">{error}</p>}
       {saving && <p role="status">Saving…</p>}
 
@@ -280,8 +280,8 @@ export default function ReturnDetailsPage() {
   const { staff } = useAuth();
 
   return (
-    <main className="min-h-screen px-2 py-6 sm:px-4 text-slate-900">
-      <div className="mx-auto max-w-2xl">
+    <main className="desk-page">
+      <div className="max-w-4xl">
         <Link href={staff.role === "reviewer" ? "/review" : "/"} className="mb-4 inline-block text-emerald-900 hover:underline">
           Back to returns
         </Link>

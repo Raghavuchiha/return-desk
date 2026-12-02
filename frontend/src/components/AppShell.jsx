@@ -40,7 +40,7 @@ export default function AppShell({ children }) {
   return (
     <div className="desk-shell">
       <aside className="desk-nav">
-        <Link href={home} className="desk-brand">ReturnDesk</Link>
+        <Link href={home} className="desk-brand"><span className="desk-mark" aria-hidden="true">↶</span> ReturnDesk</Link>
         <nav aria-label="Workspace" className="desk-links">
           {links.map(({ href, label }) => (
             <Link key={href} href={href} aria-current={path === href ? "page" : undefined}>{label}</Link>

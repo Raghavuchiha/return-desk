@@ -15,11 +15,10 @@ const reasons = [
   "Changed Mind",
 ];
 
-const pageSize = 5;
-const inputStyle =
-  "mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900";
-const buttonStyle =
-  "rounded-md border border-slate-300 px-3 py-2 text-sm font-medium disabled:opacity-40";
+const statuses = ["Open", "In Review", "Approved", "Rejected", "Completed"];
+const pageSize = 10;
+const dateFormat = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium" });
+
 
 export default function ReturnList({ review = false }) {
   const { staff } = useAuth();
@@ -35,6 +34,7 @@ export default function ReturnList({ review = false }) {
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
 
   const { data: returns, pagination } = result;
   const { total, totalPages } = pagination;
@@ -101,147 +101,108 @@ export default function ReturnList({ review = false }) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [search, status, reason, sort, page, review]);
+  }, [search, status, reason, sort, page, review, attempt]);
 
   return (
-    <main className="min-h-screen px-2 py-6 sm:px-4 text-slate-900 sm:py-12">
-      <div className="mx-auto max-w-5xl">
-        <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <p className="text-sm font-medium text-slate-600">ReturnDesk</p>
-            <h1 className="text-3xl font-semibold tracking-tight">
-              {review ? "Review queue" : "All returns"}
-            </h1>
+    <main className="desk-page">
+      <header className="desk-page-heading">
+        <h1>{review ? "Review queue" : "All returns"}</h1>
+        {staff.role === "agent" && <Link href="/returns/new" className="desk-primary">+ New return</Link>}
+      </header>
+
+      <section className="desk-card">
+        {!review && (
+          <div className="desk-tabs" role="group" aria-label="Filter by status">
+            {["", ...statuses].map((option) => (
+              <button key={option} type="button" aria-pressed={status === option}
+                onClick={() => {
+                  if (status !== option) updateControl(setStatus, option);
+                }}>
+                {option || "All statuses"}
+              </button>
+            ))}
           </div>
-          {staff.role === "agent" && (
-            <Link
-              href="/returns/new"
-              className="rounded-md desk-primary"
-            >
-              New Return
-            </Link>
-          )}
-        </header>
-
-        <div className="grid gap-3 rounded-lg border border-slate-200 bg-white p-4 text-sm sm:grid-cols-2 lg:grid-cols-5">
-          <label className="lg:col-span-2">
+        )}
+        <div className="desk-filters">
+          <label>
             Search returns
-            <input
-              type="search"
-              className={inputStyle}
-              value={search}
-              placeholder="Name, email, order or reference"
-              onChange={(event) => updateControl(setSearch, event.target.value)}
-            />
+            <input type="search" className="desk-input" value={search} placeholder="Customer, order or reference"
+              onChange={(event) => updateControl(setSearch, event.target.value)} />
           </label>
-
-          {!review && (
-            <label>
-              Status
-              <select
-                className={inputStyle}
-                value={status}
-                onChange={(event) => updateControl(setStatus, event.target.value)}
-              >
-                <option value="">All statuses</option>
-                {Object.keys(statusStyles).map((option) => (
-                  <option key={option}>{option}</option>
-                ))}
-              </select>
-            </label>
-          )}
-
           <label>
             Reason
-            <select
-              className={inputStyle}
-              value={reason}
-              onChange={(event) => updateControl(setReason, event.target.value)}
-            >
+            <select className="desk-input" value={reason}
+              onChange={(event) => updateControl(setReason, event.target.value)}>
               <option value="">All reasons</option>
-              {reasons.map((option) => (
-                <option key={option}>{option}</option>
-              ))}
+              {reasons.map((option) => <option key={option}>{option}</option>)}
             </select>
           </label>
-
           <label>
             Sort by
-            <select
-              className={inputStyle}
-              value={sort}
-              onChange={(event) => updateControl(setSort, event.target.value)}
-            >
+            <select className="desk-input" value={sort}
+              onChange={(event) => updateControl(setSort, event.target.value)}>
               <option value="newest">Newest first</option>
               <option value="oldest">Oldest first</option>
             </select>
           </label>
         </div>
 
-        <p className="mb-3 mt-6 text-sm text-slate-600" role="status">
-          {loading && "Loading returns…"}
-          {!loading && !error && `${total} ${total === 1 ? "return" : "returns"} found`}
+        <p className="desk-result-count" role="status">
+          {loading ? "Loading returns…" : !error && `${total} ${total === 1 ? "return" : "returns"} found`}
         </p>
-
-        {error && <p role="alert" className="text-red-700">{error}</p>}
-
+        {error && (
+          <div className="desk-empty">
+            <p role="alert" className="text-red-700">{error}</p>
+            <button className="desk-secondary mt-3" onClick={() => {
+              setLoading(true);
+              setError("");
+              setAttempt((value) => value + 1);
+            }}>Try again</button>
+          </div>
+        )}
         {!loading && !error && returns.length === 0 && (
-          <p className="rounded-lg border border-slate-200 bg-white p-5">
-            No returns found on this page.
-          </p>
+          <p className="desk-empty">No returns on this page.</p>
         )}
-
         {!loading && !error && returns.length > 0 && (
-          <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
-            {returns.map((item) => (
-              <li
-                key={item.id}
-                className="grid min-w-0 gap-2 p-4 sm:grid-cols-4 sm:items-center"
-              >
-                <div className="min-w-0 break-words">
-                  <Link
-                    href={`/returns/${item.id}`}
-                    className="font-semibold text-emerald-900 hover:underline"
-                  >
-                    {item.reference}
-                  </Link>
-                  <p className="text-sm text-slate-600">{item.order_id}</p>
-                </div>
-                <p className="min-w-0 break-words text-sm font-medium">{item.customer_name}</p>
-                <p className="text-sm text-slate-600">{item.reason}</p>
-                <div><StatusBadge status={item.status} /></div>
-              </li>
-            ))}
-          </ul>
+          <table className="desk-table">
+            <caption className="sr-only">{review ? "Returns in review" : "Matching returns"}</caption>
+            <thead><tr>
+              <th scope="col">Return / order</th>
+              <th scope="col">Customer</th>
+              <th scope="col">Reason</th>
+              <th scope="col">Status</th>
+              <th scope="col">Created</th>
+            </tr></thead>
+            <tbody>
+              {returns.map((item) => (
+                <tr key={item.id}>
+                  <td>
+                    <Link href={`/returns/${item.id}`} className="desk-reference">{item.reference}</Link>
+                    <p className="desk-muted">{item.order_id}</p>
+                  </td>
+                  <td>{item.customer_name}</td>
+                  <td className="desk-muted">{item.reason}</td>
+                  <td><StatusBadge status={item.status} /></td>
+                  <td className="desk-muted">
+                    <time dateTime={item.created_at}>{dateFormat.format(new Date(item.created_at))}</time>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         )}
-
         {!loading && !error && (totalPages > 1 || page > 1) && (
-          <nav
-            aria-label="Returns pages"
-            className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm"
-          >
+          <nav aria-label="Returns pages" className="desk-pagination">
             <span>Page {page} of {Math.max(1, totalPages)}</span>
             <div className="flex gap-2">
-              <button
-                type="button"
-                className={buttonStyle}
-                disabled={page === 1}
-                onClick={() => changePage(page - 1)}
-              >
-                Previous
-              </button>
-              <button
-                type="button"
-                className={buttonStyle}
-                disabled={page >= totalPages}
-                onClick={() => changePage(page + 1)}
-              >
-                Next
-              </button>
+              <button type="button" className="desk-secondary" disabled={page === 1}
+                onClick={() => changePage(page - 1)}>Previous</button>
+              <button type="button" className="desk-secondary" disabled={page >= totalPages}
+                onClick={() => changePage(page + 1)}>Next</button>
             </div>
           </nav>
         )}
-      </div>
+      </section>
     </main>
   );
 }

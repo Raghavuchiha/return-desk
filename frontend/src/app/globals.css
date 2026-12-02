@@ -36,3 +36,54 @@ button:disabled { opacity: .55; }
   .desk-login-brand { grid-column: 1; padding: 1rem; }
   .desk-login-form { grid-row: 2; align-content: start; }
 }
+
+.desk-page { margin: 1rem auto 0; max-width: 83rem; }
+.desk-page-heading { display: flex; align-items: end; justify-content: space-between; gap: .75rem; flex-wrap: wrap; padding: .85rem .35rem 1rem; }
+.desk-page-heading h1, .desk-detail-title, .desk-login-form h1 { font-size: clamp(1.7rem, 3vw, 2rem); font-weight: 650; letter-spacing: -.045em; }
+.desk-card { border: 1px solid #dce6df; background: #fff; border-radius: 1rem; }
+.desk-mark { display: inline-grid; place-items: center; background: #d6eadf; color: #102a22; width: 1.8rem; height: 1.8rem; border-radius: .55rem; font-size: 1.15rem; }
+.desk-tabs { display: flex; gap: .375rem; flex-wrap: wrap; padding: 1rem 1rem 0; }
+.desk-tabs button { padding: .45rem .75rem; border-radius: 999px; background: #f2f6f3; font-size: .82rem; font-weight: 600; }
+.desk-tabs button[aria-pressed="true"] { background: var(--desk-green); color: white; }
+.desk-filters { display: grid; grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)); gap: .75rem; padding: 1rem; font-size: .84rem; font-weight: 550; }
+.desk-filters select { min-width: 0; }
+.desk-result-count { padding: 0 1rem .75rem; font-size: .83rem; color: #53675e; }
+.desk-empty { padding: 1rem 1rem 1.5rem; }
+.desk-table { width: 100%; border-collapse: collapse; text-align: left; font-size: .875rem; table-layout: fixed; }
+.desk-table th { font-size: .77rem; font-weight: 650; color: #465f53; background: #f0f5f1; }
+.desk-table :is(th, td) { padding: .75rem 1rem; overflow-wrap: anywhere; }
+.desk-table td { border-bottom: 1px solid #e8eeea; }
+.desk-table tr:last-child td { border-bottom: 0; }
+.desk-table tbody tr:hover { background: #f7faf8; }
+.desk-reference { font-family: ui-monospace, monospace; font-weight: 650; color: #1e5743; text-underline-offset: .18em; }
+.desk-reference:hover { text-decoration: underline; }
+.desk-muted { color: #53675e; }
+.desk-pagination { padding: .85rem 1rem; border-top: 1px solid #e8eeea; display: flex; gap: .5rem; align-items: center; justify-content: space-between; flex-wrap: wrap; font-size: .85rem; }
+.desk-login { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+.desk-login-card { grid-column: 1; grid-row: 1; display: grid; grid-template-rows: auto 1fr; background: white; border-radius: 1.5rem; padding: clamp(1.5rem, 5vw, 4.5rem); }
+.desk-login-form { grid-column: auto; grid-row: auto; width: min(100%, 26rem); padding: 2rem 0; margin-inline: auto; }
+.desk-login-form h1 { margin-bottom: 1.25rem; }
+.desk-login-brand { display: flex; flex-direction: column; justify-content: center; align-items: start; gap: 2rem; padding: clamp(2rem, 5vw, 4rem); border-radius: 1.5rem; }
+.desk-login-brand h2 { max-width: 14ch; font-size: clamp(2rem, 4vw, 3.25rem); line-height: 1.12; font-weight: 650; letter-spacing: -.045em; }
+.desk-login-brand ol { display: flex; flex-wrap: wrap; gap: .5rem; }
+.desk-login-brand li { border: 1px solid #528273; border-radius: .5rem; padding: .45rem .65rem; font-size: .8rem; color: #e4f6eb; }
+.desk-password { position: relative; }
+.desk-password input { padding-right: 4rem; }
+.desk-password button { position: absolute; right: .75rem; top: 50%; translate: 0 -50%; font-size: .82rem; color: #1e5743; }
+
+@media (max-width: 700px) {
+  .desk-login { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+  .desk-login-brand { display: none; }
+  .desk-login-form { align-content: center; }
+  .desk-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .desk-filters label:first-child { grid-column: 1 / -1; }
+  .desk-table { display: block; }
+  .desk-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .desk-table tbody { display: block; }
+  .desk-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .75rem; border-top: 1px solid #e8eeea; padding: .875rem 1rem; }
+  .desk-table td { border: 0; padding: 0; }
+  .desk-table td:nth-child(2) { grid-row: 2; }
+  .desk-table td:nth-child(3) { grid-row: 3; }
+  .desk-table td:nth-child(4) { grid-column: 2; grid-row: 1; text-align: right; }
+  .desk-table td:nth-child(5) { grid-column: 2; grid-row: 2; font-size: .75rem; text-align: right; }
+}

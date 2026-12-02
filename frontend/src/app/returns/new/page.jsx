@@ -42,9 +42,9 @@ export default function NewReturnPage() {
   }
 
   return (
-    <main className="min-h-screen px-2 py-6 sm:px-4 text-slate-900">
-      <div className="mx-auto max-w-2xl">
-        <h1 className="mb-6 text-3xl font-semibold">New Return</h1>
+    <main className="desk-page">
+      <div className="max-w-4xl">
+        <h1 className="mb-6 desk-detail-title">New Return</h1>
 
         {reference ? (
           <div className="rounded-lg border border-emerald-200 bg-white p-4">

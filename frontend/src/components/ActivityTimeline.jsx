@@ -7,7 +7,7 @@ const labels = {
 
 export default function ActivityTimeline({ activity }) {
   return (
-    <section className="rounded-lg border border-slate-200 bg-white p-4">
+    <section className="desk-card p-5">
       <h2 className="font-semibold">Activity</h2>
       {activity.length === 0 ? <p className="mt-2 text-sm text-slate-600">No activity recorded yet.</p> : (
         <ol className="mt-3 space-y-3 border-l border-emerald-200 pl-4">

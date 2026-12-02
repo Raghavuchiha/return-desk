@@ -10,6 +10,7 @@ export default function LoginPage() {
   const { staff, error: authError } = useAuth();
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   useEffect(() => {
     if (staff) router.replace(staff.role === "reviewer" ? "/review" : "/");
@@ -35,16 +36,29 @@ export default function LoginPage() {
 
   return (
     <main className="desk-login">
-      <div className="desk-login-brand"><span className="desk-brand">ReturnDesk</span></div>
-      <form className="desk-login-form" onSubmit={signIn}>
-        <h1 className="mb-6 text-3xl font-semibold">Sign in</h1>
-        <label className="block">Email<input className="desk-input" name="email" type="email" autoComplete="username" required /></label>
-        <label className="mt-4 block">Password<input className="desk-input" name="password" type="password" autoComplete="current-password" required /></label>
-        {(error || authError) && <p role="alert" className="mt-4 text-sm text-red-700">{error || authError}</p>}
-        <button className="desk-primary mt-5 w-full" disabled={!supabase || pending}>
-          {pending ? "Signing in…" : "Sign in"}
-        </button>
-      </form>
+      <aside className="desk-login-brand">
+        <h2>Manage returns from request to resolution.</h2>
+        <ol aria-label="Return workflow">
+          {["Open", "In Review", "Approved", "Completed"].map((step) => <li key={step}>{step}</li>)}
+        </ol>
+      </aside>
+      <section className="desk-login-card">
+        <p className="desk-brand"><span className="desk-mark" aria-hidden="true">↶</span> ReturnDesk</p>
+        <form className="desk-login-form" onSubmit={signIn}>
+          <h1>Sign in</h1>
+          <label className="block">Email<input className="desk-input" name="email" type="email" autoComplete="username" required /></label>
+          <label className="mt-4 block" htmlFor="desk-password">Password</label>
+          <div className="desk-password">
+            <input id="desk-password" className="desk-input" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" required />
+            <button type="button" aria-controls="desk-password" aria-pressed={showPassword}
+              onClick={() => setShowPassword((value) => !value)}>{showPassword ? "Hide" : "Show"}</button>
+          </div>
+          {(error || authError) && <p role="alert" className="mt-4 text-sm text-red-700">{error || authError}</p>}
+          <button className="desk-primary mt-5 w-full" disabled={!supabase || pending}>
+            {pending ? "Signing in…" : "Sign in"}
+          </button>
+        </form>
+      </section>
     </main>
   );
 }

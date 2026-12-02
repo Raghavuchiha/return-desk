@@ -18,8 +18,7 @@ const fields = [
   { name: "quantity", label: "Quantity", type: "number", min: 1, step: 1 },
 ];
 
-const inputClass =
-  "mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2";
+const inputClass = "desk-input";
 
 export default function ReturnForm({
   initialValues = {},
@@ -48,7 +47,7 @@ export default function ReturnForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className="grid gap-4 rounded-lg border border-slate-200 bg-white p-4 sm:grid-cols-2"
+      className="grid gap-4 desk-card p-5 sm:grid-cols-2"
     >
       {fields.map(({ label, name, type = "text", ...rules }) => (
         <label key={name} className="text-sm font-medium">
@@ -83,17 +82,17 @@ export default function ReturnForm({
         <button
           type="submit"
           disabled={isSubmitting}
-          className="rounded-md bg-emerald-950 px-4 py-2 text-white disabled:opacity-50"
+          className="desk-primary"
         >
           {isSubmitting ? "Saving…" : submitLabel}
         </button>
 
         {onCancel ? (
-          <button type="button" onClick={onCancel} className="text-blue-800">
+          <button type="button" onClick={onCancel} className="desk-secondary">
             Cancel
           </button>
         ) : (
-          <Link href="/" className="text-blue-800">Cancel</Link>
+          <Link href="/" className="desk-secondary">Cancel</Link>
         )}
       </div>
     </form>
